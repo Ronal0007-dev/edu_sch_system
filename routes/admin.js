@@ -182,8 +182,7 @@ function isGraduatingClass(cls) {
 
 function studentWhereForClass(cls, extra = {}) {
   return {
-    ...(isGraduatingClass(cls) ?
-      {
+    ...(isGraduatingClass(cls) ? {
         status: {
           $in: ["Active", "Graduated"]
         }
@@ -195,21 +194,30 @@ function studentWhereForClass(cls, extra = {}) {
 
 async function graduatedStudentWhere(extra = {}) {
   const classes = await Class.findAll({
-    include: [{ model: Department, as: "department" }],
+    include: [{
+      model: Department,
+      as: "department"
+    }],
   });
   const graduatingClassIds = classes
     .filter(isGraduatingClass)
     .map((cls) => cls.id);
-  const legacyGraduates = graduatingClassIds.length
-    ? [{
-        isActive: false,
-        status: { $ne: "Deleted" },
-        classId: { $in: graduatingClassIds }
-      }]
-    : [];
+  const legacyGraduates = graduatingClassIds.length ?
+    [{
+      isActive: false,
+      status: {
+        $ne: "Deleted"
+      },
+      classId: {
+        $in: graduatingClassIds
+      }
+    }] :
+    [];
 
   return {
-    $or: [{ status: "Graduated" }, ...legacyGraduates],
+    $or: [{
+      status: "Graduated"
+    }, ...legacyGraduates],
     ...extra,
   };
 }
@@ -225,22 +233,44 @@ async function archiveStudentForRestore(student, transaction) {
     deletedAt: new Date(),
   };
   const [archivedStudent, created] = await DeletedStudent.findOrCreate({
-    where: { studentId: student.id },
-    defaults: { studentId: student.id, ...snapshot },
+    where: {
+      studentId: student.id
+    },
+    defaults: {
+      studentId: student.id,
+      ...snapshot
+    },
     transaction,
   });
-  if (!created) await archivedStudent.update(snapshot, { transaction });
-  await student.update({ isActive: false, status: "Deleted" }, { transaction });
+  if (!created) await archivedStudent.update(snapshot, {
+    transaction
+  });
+  await student.update({
+    isActive: false,
+    status: "Deleted"
+  }, {
+    transaction
+  });
 }
 
 async function studentStatusWhere(status, classId) {
   if (status === "Graduated") {
-    return graduatedStudentWhere(classId ? { classId } : {});
+    return graduatedStudentWhere(classId ? {
+      classId
+    } : {});
   }
   if (status === "Moved") {
-    return { isActive: true, status: "Moved", ...(classId ? { classId } : {}) };
+    return {
+      isActive: true,
+      status: "Moved",
+      ...(classId ? {
+        classId
+      } : {})
+    };
   }
-  return activeStudentWhere(classId ? { classId } : {});
+  return activeStudentWhere(classId ? {
+    classId
+  } : {});
 }
 
 function reportDepartmentId(req) {
@@ -461,7 +491,9 @@ router.get("/dashboard", async (req, res) => {
       Student.count({
         where: activeStudentWhere()
       }),
-      graduatedStudentWhere().then((where) => Student.count({ where })),
+      graduatedStudentWhere().then((where) => Student.count({
+        where
+      })),
       Teacher.count({
         where: {
           isActive: true
@@ -898,7 +930,9 @@ router.post("/teachers/:id/permissions", async (req, res) => {
     const teacher = await Teacher.findById(req.params.id);
     if (!teacher) throw new Error("Teacher not found");
     if (req.body.clearCustomPermissions === "1") {
-      await teacher.update({ customPermissions: null });
+      await teacher.update({
+        customPermissions: null
+      });
       req.flash("success", `Custom permissions cleared for ${teacher.fullName}.`);
       return res.redirect(`/admin/teachers/${teacher.id}/permissions`);
     }
@@ -1672,13 +1706,13 @@ router.post("/marks/save", async (req, res) => {
 
     if (section === "fe") {
       if (isArtSenior && studentIds.some((studentId) => {
-        const score = Number(req.body[`fe_${studentId}`]);
-        return Number.isFinite(score) && score > 144;
-      })) {
+          const score = Number(req.body[`fe_${studentId}`]);
+          return Number.isFinite(score) && score > 144;
+        })) {
         req.flash("error", "Art & Design final exam marks cannot exceed 144. Please correct the score and try again.");
         return res.redirect(`/admin/marks?classId=${classId}&subjectId=${subjectId}&term=${term}&year=${academicYear}`);
       }
-    for (const studentId of studentIds) {
+      for (const studentId of studentIds) {
         const finalExam = parseFloat(req.body[`fe_${studentId}`]);
         if (isNaN(finalExam)) continue;
         let finalExamMax = isArtSenior ? 144 : parseFloat(req.body[`femax_${studentId}`]);
@@ -1739,12 +1773,18 @@ router.post("/marks/save", async (req, res) => {
         const grade = artGrade(totalScore);
 
         const existingMark = await Mark.findOne({
-          where: { studentId, subjectId, classId, term, academicYear },
+          where: {
+            studentId,
+            subjectId,
+            classId,
+            term,
+            academicYear
+          },
         });
         const finalExam =
-          existingMark && existingMark.finalExam != null && existingMark.finalExam !== existingMark.totalScore
-            ? existingMark.finalExam
-            : totalScore;
+          existingMark && existingMark.finalExam != null && existingMark.finalExam !== existingMark.totalScore ?
+          existingMark.finalExam :
+          totalScore;
         const finalExamMax =
           existingMark && existingMark.finalExamMax ? existingMark.finalExamMax : 72;
 
@@ -1770,7 +1810,9 @@ router.post("/marks/save", async (req, res) => {
     } else if (isArtJunior) {
       // ── Art & Design Junior (Year 7, 8, 9 Secondary): summation out of 100 ──
       for (const studentId of studentIds) {
-        const { sum } = calculateArtJuniorScore({
+        const {
+          sum
+        } = calculateArtJuniorScore({
           homework: req.body[`hw_${studentId}`],
           groupWork: req.body[`gw_${studentId}`],
           quiz: req.body[`qz_${studentId}`],
@@ -1849,12 +1891,18 @@ router.post("/marks/save", async (req, res) => {
         const convertedFe = Math.round((totalScore * 0.5) * 10) / 10;
 
         const existingMark = await Mark.findOne({
-          where: { studentId, subjectId, classId, term, academicYear },
+          where: {
+            studentId,
+            subjectId,
+            classId,
+            term,
+            academicYear
+          },
         });
         const finalExam =
-          existingMark && existingMark.finalExam != null && existingMark.finalExam !== Math.round(((existingMark.totalScore || 0) * 0.5) * 10) / 10
-            ? existingMark.finalExam
-            : convertedFe;
+          existingMark && existingMark.finalExam != null && existingMark.finalExam !== Math.round(((existingMark.totalScore || 0) * 0.5) * 10) / 10 ?
+          existingMark.finalExam :
+          convertedFe;
         const finalExamMax =
           existingMark && existingMark.finalExamMax ? existingMark.finalExamMax : 50;
 
@@ -1877,7 +1925,7 @@ router.post("/marks/save", async (req, res) => {
           enteredBy
         });
       }
-      } else {
+    } else {
       // ── Regular CA (Primary other subjects & Secondary other subjects) ──
       for (const studentId of studentIds) {
         const marks = {
@@ -2674,11 +2722,13 @@ router.post("/students", async (req, res) => {
 router.post("/students/graduated/:id/delete", async (req, res) => {
   try {
     await sequelize.transaction(async (transaction) => {
-    const graduate = await Student.findOne({
-        where: await graduatedStudentWhere({ id: req.params.id }),
+      const graduate = await Student.findOne({
+        where: await graduatedStudentWhere({
+          id: req.params.id
+        }),
         transaction,
-    });
-    if (!graduate) throw new Error("Graduated student not found");
+      });
+      if (!graduate) throw new Error("Graduated student not found");
       await archiveStudentForRestore(graduate, transaction);
     });
     req.flash("success", "Graduated student removed");
@@ -2691,7 +2741,9 @@ router.post("/students/graduated/:id/delete", async (req, res) => {
 router.post("/students/:id/delete", async (req, res) => {
   try {
     await sequelize.transaction(async (transaction) => {
-      const student = await Student.findById(req.params.id, { transaction });
+      const student = await Student.findById(req.params.id, {
+        transaction
+      });
       if (!student) throw new Error("Student not found");
       if (student.status === "Deleted") throw new Error("Student is already deleted");
       await archiveStudentForRestore(student, transaction);
@@ -2706,9 +2758,13 @@ router.post("/students/:id/delete", async (req, res) => {
 router.post("/students/deleted/:id/restore", async (req, res) => {
   try {
     await sequelize.transaction(async (transaction) => {
-      const archivedStudent = await DeletedStudent.findById(req.params.id, { transaction });
+      const archivedStudent = await DeletedStudent.findById(req.params.id, {
+        transaction
+      });
       if (!archivedStudent) throw new Error("Deleted student record not found");
-      const student = await Student.findById(archivedStudent.studentId, { transaction });
+      const student = await Student.findById(archivedStudent.studentId, {
+        transaction
+      });
       if (!student) throw new Error("Original student record not found; it cannot be restored automatically");
 
       await student.update({
@@ -2718,8 +2774,12 @@ router.post("/students/deleted/:id/restore", async (req, res) => {
         streamId: archivedStudent.streamId,
         status: archivedStudent.previousStatus,
         isActive: archivedStudent.previousIsActive,
-      }, { transaction });
-      await archivedStudent.destroy({ transaction });
+      }, {
+        transaction
+      });
+      await archivedStudent.destroy({
+        transaction
+      });
     });
     req.flash("success", "Student restored successfully");
   } catch (err) {
@@ -2861,22 +2921,31 @@ router.get("/students/deleted", async (req, res) => {
   try {
     const deletedStudents = await Student.findAll({
       where: {
-        $or: [
-          { status: "Deleted" },
-          { isActive: false, status: "Active" },
+        $or: [{
+            status: "Deleted"
+          },
+          {
+            isActive: false,
+            status: "Active"
+          },
         ],
       },
       include: [{
         model: Class,
         as: "class",
-        include: [{ model: Department, as: "department" }],
+        include: [{
+          model: Department,
+          as: "department"
+        }],
       }],
     });
 
     for (const student of deletedStudents) {
       const previousStatus = isGraduatingClass(student.class) ? "Graduated" : "Active";
       await DeletedStudent.findOrCreate({
-        where: { studentId: student.id },
+        where: {
+          studentId: student.id
+        },
         defaults: {
           studentId: student.id,
           fullName: student.fullName,
@@ -2889,16 +2958,30 @@ router.get("/students/deleted", async (req, res) => {
         },
       });
       if (student.status !== "Deleted") {
-        await student.update({ status: "Deleted" });
+        await student.update({
+          status: "Deleted"
+        });
       }
     }
 
     const archivedStudents = await DeletedStudent.findAll({
-      include: [
-        { model: Class, as: "class", include: [{ model: Department, as: "department" }] },
-        { model: Stream, as: "stream" },
+      include: [{
+          model: Class,
+          as: "class",
+          include: [{
+            model: Department,
+            as: "department"
+          }]
+        },
+        {
+          model: Stream,
+          as: "stream"
+        },
       ],
-      order: [["deletedAt", "DESC"], ["fullName", "ASC"]],
+      order: [
+        ["deletedAt", "DESC"],
+        ["fullName", "ASC"]
+      ],
     });
 
     res.render("admin/deleted-students", {
@@ -2914,75 +2997,107 @@ router.get("/students/deleted", async (req, res) => {
   }
 });
 
-    router.get("/students/graduated", async (req, res) => {
-      try {
-        const page = parseInt(req.query.page) || 1;
-        const limit = 15;
-        const search = String(req.query.search || "").trim();
+router.get("/students/graduated", async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = 15;
+    const search = String(req.query.search || "").trim();
     const selectedDeptId = String(req.query.deptId || "");
-    const departments = await Department.findAll({ order: [["name", "ASC"]] });
+    const departments = await Department.findAll({
+      order: [
+        ["name", "ASC"]
+      ]
+    });
     const where = await graduatedStudentWhere();
-    if (search) where.fullName = { $like: `%${search}%` };
+    if (search) where.fullName = {
+      $like: `%${search}%`
+    };
     if (selectedDeptId) {
       const departmentClasses = await Class.findAll({
-        where: { departmentId: selectedDeptId },
+        where: {
+          departmentId: selectedDeptId
+        },
       });
-      where.classId = { $in: departmentClasses.map((item) => item.id) };
+      where.classId = {
+        $in: departmentClasses.map((item) => item.id)
+      };
     }
 
-        const result = await Student.findAndCountAll({
-          where,
-      include: [
+    const result = await Student.findAndCountAll({
+      where,
+      include: [{
+          model: Class,
+          as: "class",
+          include: [{
+            model: Department,
+            as: "department"
+          }],
+        },
         {
-              model: Class,
-              as: "class",
-          include: [{ model: Department, as: "department" }],
-            },
-        { model: Stream, as: "stream" },
-          ],
-      order: [["fullName", "ASC"]],
-          limit,
-          offset: (page - 1) * limit,
-        });
+          model: Stream,
+          as: "stream"
+        },
+      ],
+      order: [
+        ["fullName", "ASC"]
+      ],
+      limit,
+      offset: (page - 1) * limit,
+    });
 
-        res.render("admin/graduated-students", {
-          title: "Graduated Students",
-          students: result.rows.map((student) => student.toJSON()),
-          searchQuery: search,
+    res.render("admin/graduated-students", {
+      title: "Graduated Students",
+      students: result.rows.map((student) => student.toJSON()),
+      searchQuery: search,
       selectedDeptId,
       departments: departments.map((item) => item.toJSON()),
-          pagination: {
-            page,
-            pages: Math.ceil(result.count / limit),
-            total: result.count,
-          },
-          admin: req.session && req.session.admin ? req.session.admin : {},
-          error: req.flash("error") || [],
-          success: req.flash("success") || [],
-        });
+      pagination: {
+        page,
+        pages: Math.ceil(result.count / limit),
+        total: result.count,
+      },
+      admin: req.session && req.session.admin ? req.session.admin : {},
+      error: req.flash("error") || [],
+      success: req.flash("success") || [],
+    });
 
-      } catch (err) {
-        req.flash("error", err.message);
-        res.redirect("/admin/dashboard");
+  } catch (err) {
+    req.flash("error", err.message);
+    res.redirect("/admin/dashboard");
   }
 });
 
 router.get("/students/graduated/view/:id", async (req, res) => {
   try {
     const student = await Student.findById(req.params.id, {
-      include: [
-        {
+      include: [{
           model: Class,
           as: "class",
-          include: [{ model: Department, as: "department" }],
+          include: [{
+            model: Department,
+            as: "department"
+          }],
         },
-        { model: Stream, as: "stream" },
+        {
+          model: Stream,
+          as: "stream"
+        },
       ],
     });
-    if (!student) return res.status(404).render("404", { title: "Student Not Found", user: req.session.admin });
-    const graduateWhere = await graduatedStudentWhere({ id: req.params.id });
-    if (!(await Student.count({ where: graduateWhere }))) {
-      return res.status(404).render("404", { title: "Student Not Found", user: req.session.admin });
+    if (!student) return res.status(404).render("404", {
+      title: "Student Not Found",
+      user: req.session.admin
+    });
+    const graduateWhere = await graduatedStudentWhere({
+      id: req.params.id
+    });
+    if (!(await Student.count({
+        where: graduateWhere
+      }))) {
+      return res.status(404).render("404", {
+        title: "Student Not Found",
+        user: req.session.admin
+      });
     }
     res.render("admin/graduated-student-view", {
       title: "Graduated Student",
@@ -3003,20 +3118,33 @@ router.get("/students/graduated/print", async (req, res) => {
     const where = await graduatedStudentWhere();
     if (req.query.studentId) where.id = req.query.studentId;
     if (selectedDeptId) {
-      const departmentClasses = await Class.findAll({ where: { departmentId: selectedDeptId } });
-      where.classId = { $in: departmentClasses.map((item) => item.id) };
+      const departmentClasses = await Class.findAll({
+        where: {
+          departmentId: selectedDeptId
+        }
+      });
+      where.classId = {
+        $in: departmentClasses.map((item) => item.id)
+      };
     }
     const students = await Student.findAll({
       where,
-      include: [
-        {
+      include: [{
           model: Class,
           as: "class",
-          include: [{ model: Department, as: "department" }],
+          include: [{
+            model: Department,
+            as: "department"
+          }],
         },
-        { model: Stream, as: "stream" },
+        {
+          model: Stream,
+          as: "stream"
+        },
       ],
-      order: [["fullName", "ASC"]],
+      order: [
+        ["fullName", "ASC"]
+      ],
     });
     res.render("admin/graduated-students-print", {
       title: "Graduated Students",
@@ -4522,7 +4650,9 @@ router.get("/reports/attendance/print", async (req, res) => {
 // ── Examination Report ────────────────────────────────────────────────────────
 router.get("/reports/examination", async (req, res) => {
   const classes = await Class.findAll({
-    where: reportDepartmentId(req) ? { departmentId: reportDepartmentId(req) } : {},
+    where: reportDepartmentId(req) ? {
+      departmentId: reportDepartmentId(req)
+    } : {},
     include: [{
       model: Department,
       as: "department"
@@ -4551,7 +4681,7 @@ router.get("/reports/examination", async (req, res) => {
       include: [{
           model: Student,
           as: "student",
-        where: await studentStatusWhere(req.query.status || "Active", req.query.classId),
+          where: await studentStatusWhere(req.query.status || "Active", req.query.classId),
           include: [{
               model: Class,
               as: "class",
@@ -4735,10 +4865,10 @@ router.get("/reports/print-all-report-cards", async (req, res) => {
     studentReports.forEach((studentReport) => {
       studentReport.marks.forEach((mark) => {
         if (isArtDesignJunior(
-          mark.subject ? mark.subject.name : "",
-          cls.name,
-          deptCode,
-        )) {
+            mark.subject ? mark.subject.name : "",
+            cls.name,
+            deptCode,
+          )) {
           mark.totalScore = calculateArtJuniorScore(mark).sum;
           mark.grade = getGrade(mark.totalScore);
         }
@@ -4847,7 +4977,9 @@ router.get("/reports/print-all-final-reports", async (req, res) => {
 router.get("/reports/exam-analysis", async (req, res) => {
   const currentYear = await getCurrentYear();
   const classes = await Class.findAll({
-    where: reportDepartmentId(req) ? { departmentId: reportDepartmentId(req) } : {},
+    where: reportDepartmentId(req) ? {
+      departmentId: reportDepartmentId(req)
+    } : {},
     include: [{
       model: Department,
       as: "department"
@@ -5129,11 +5261,11 @@ router.post("/backup/run", async (req, res) => {
     if (result.success) {
       req.flash(
         "success",
-        result.warning
-          ? `Backup created locally: ${result.file}. ${result.warning}`
-          : result.emailSent
-            ? `Backup created and emailed: ${result.file}`
-            : `Backup created locally: ${result.file}`,
+        result.warning ?
+        `Backup created locally: ${result.file}. ${result.warning}` :
+        result.emailSent ?
+        `Backup created and emailed: ${result.file}` :
+        `Backup created locally: ${result.file}`,
       );
     } else {
       req.flash("error", "Backup failed: " + result.error);
@@ -5164,16 +5296,32 @@ router.get("/report-access-requests", async (req, res) => {
     });
   }
   try {
-    const where = { status: "pending" };
+    const where = {
+      status: "pending"
+    };
     if (!isAdministrator) where.departmentId = reviewer.departmentId;
     const requests = await ReportAccessRequest.findAll({
       where,
-      include: [
-        { model: Teacher, as: "requester" },
-        { model: Student, as: "student", include: [{ model: Class, as: "class" }] },
-        { model: Department, as: "department" },
+      include: [{
+          model: Teacher,
+          as: "requester"
+        },
+        {
+          model: Student,
+          as: "student",
+          include: [{
+            model: Class,
+            as: "class"
+          }]
+        },
+        {
+          model: Department,
+          as: "department"
+        },
       ],
-      order: [["createdAt", "ASC"]],
+      order: [
+        ["createdAt", "ASC"]
+      ],
       limit: 250,
     });
     res.render("admin/report-access-requests", {
@@ -5216,17 +5364,24 @@ router.post("/report-access-requests/review/:id", async (req, res) => {
       throw new Error("Choose approve or reject.");
     }
     const request = await ReportAccessRequest.findById(req.params.id, {
-      include: [{ model: Student, as: "student", include: [{ model: Class, as: "class" }] }],
+      include: [{
+        model: Student,
+        as: "student",
+        include: [{
+          model: Class,
+          as: "class"
+        }]
+      }],
     });
     if (!request || request.status !== "pending") {
       throw new Error("This request is no longer pending.");
     }
     if (!isAdministrator && (
-      String(request.departmentId) !== String(reviewer.departmentId) ||
-      !request.student ||
-      !request.student.class ||
-      String(request.student.class.departmentId) !== String(reviewer.departmentId)
-    )) {
+        String(request.departmentId) !== String(reviewer.departmentId) ||
+        !request.student ||
+        !request.student.class ||
+        String(request.student.class.departmentId) !== String(reviewer.departmentId)
+      )) {
       return res.status(403).render("permission-denied", {
         title: "Access Restricted",
         message: "You can only review requests for students in your assigned department.",
@@ -5237,14 +5392,12 @@ router.post("/report-access-requests/review/:id", async (req, res) => {
     await request.update({
       status: decision,
       expiresAt: decision === "approved" ?
-        new Date(Date.now() + 24 * 60 * 60 * 1000) :
-        null,
+        new Date(Date.now() + 24 * 60 * 60 * 1000) : null,
       reviewedByType: isAdministrator ? "admin" : "teacher",
       reviewedById: isAdministrator ? req.session.admin.id : reviewer.id,
       reviewerName: isAdministrator ? req.session.admin.username : reviewer.fullName,
       reviewNote: typeof req.body.reviewNote === "string" ?
-        req.body.reviewNote.trim().slice(0, 500) || null :
-        null,
+        req.body.reviewNote.trim().slice(0, 500) || null : null,
     });
     req.flash("success", `Report access request ${decision}.`);
   } catch (err) {
@@ -5268,23 +5421,35 @@ router.get("/activity-logs", async (req, res) => {
   const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   try {
     await ActivityLog.destroy({
-      where: { createdAt: { $lt: cutoff } },
+      where: {
+        createdAt: {
+          $lt: cutoff
+        }
+      },
     });
     const where = {
-      createdAt: { $gte: cutoff },
+      createdAt: {
+        $gte: cutoff
+      },
     };
-    const count = await ActivityLog.count({ where });
+    const count = await ActivityLog.count({
+      where
+    });
     const totalPages = Math.max(1, Math.ceil(count / limit));
     const page = Math.min(requestedPageNumber, totalPages);
     const logs = await ActivityLog.findAll({
       where,
       attributes: {
-        include: [[
-          sequelize.fn("DATE_FORMAT", sequelize.col("createdAt"), "%Y-%m-%d %H:%i:%s"),
-          "databaseDateTime",
-        ]],
+        include: [
+          [
+            sequelize.fn("DATE_FORMAT", sequelize.col("createdAt"), "%Y-%m-%d %H:%i:%s"),
+            "databaseDateTime",
+          ]
+        ],
       },
-      order: [["createdAt", "DESC"]],
+      order: [
+        ["createdAt", "DESC"]
+      ],
       limit,
       offset: (page - 1) * limit,
     });
@@ -5302,7 +5467,10 @@ router.get("/activity-logs", async (req, res) => {
         const actorLabel = row.actorType === "admin" ?
           "Admin" :
           role.split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
-        return { ...row, actorLabel };
+        return {
+          ...row,
+          actorLabel
+        };
       }),
       page,
       totalPages,
