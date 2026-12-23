@@ -1701,6 +1701,148 @@ body.sidebar-collapsed .main-content {
 }
 
 /* ─── Classes Grid (teacher dash) ─────────────────────────────────────────── */
+.department-class-overview {
+  margin-bottom: 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.department-class-overview-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.department-class-overview-title {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+}
+
+.department-class-overview-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  border-radius: .75rem;
+  background: #e6f7f3;
+  color: #0f766e;
+  font-size: 1.1rem;
+}
+
+.department-class-overview-title h2 {
+  color: var(--text);
+  font-size: 1.05rem;
+}
+
+.department-class-overview-title p {
+  margin-top: .2rem;
+  color: var(--text-muted);
+  font-size: .8rem;
+}
+
+.department-class-overview-summary {
+  display: flex;
+  align-items: baseline;
+  gap: .45rem;
+  color: var(--text-muted);
+  font-size: .8rem;
+}
+
+.department-class-overview-total {
+  color: #0f766e;
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.department-class-overview-body {
+  padding: 1.25rem 1.5rem 1.5rem;
+}
+
+.department-class-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: .8rem;
+  list-style: none;
+}
+
+.department-class-tile {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--bg);
+}
+
+.department-class-name {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  color: var(--text);
+  font-size: .88rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.department-class-name i {
+  flex-shrink: 0;
+  color: #0f766e;
+  font-size: .85rem;
+}
+
+.department-class-students {
+  display: flex;
+  align-items: baseline;
+  gap: .4rem;
+  margin-top: .65rem;
+  color: var(--text-muted);
+  font-size: .8rem;
+}
+
+.department-class-count {
+  color: var(--text);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+:root[data-theme="dark"] .department-class-overview-title h2,
+:root[data-theme="dark"] .department-class-name,
+:root[data-theme="dark"] .department-class-count {
+  color: #f1f5f9;
+}
+
+:root[data-theme="dark"] .department-class-overview-title p,
+:root[data-theme="dark"] .department-class-overview-summary,
+:root[data-theme="dark"] .department-class-students {
+  color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .department-class-overview-total,
+:root[data-theme="dark"] .department-class-name i {
+  color: #5eead4;
+}
+
+:root[data-theme="dark"] .department-class-overview-icon {
+  background: #134e4a;
+  color: #99f6e4;
+}
+
+@media (max-width: 560px) {
+  .department-class-overview-header,
+  .department-class-overview-body {
+    padding: 1rem;
+  }
+}
+
 .classes-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

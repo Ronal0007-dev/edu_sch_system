@@ -292,6 +292,27 @@ router.get("/dashboard", async (req, res) => {
         as: "department",
       }, ],
     });
+    let departmentClassCounts = null;
+    if (["academician", "head_of_department"].includes(req.session.teacher.role) &&
+        req.session.teacher.departmentId) {
+      const departmentClasses = await Class.findAll({
+        attributes: ["id", "name"],
+        where: { departmentId: req.session.teacher.departmentId },
+        order: [["name", "ASC"]],
+      });
+      const classIds = departmentClasses.map((cls) => cls.id);
+      const counts = classIds.length ? await Student.count({
+        attributes: ["classId"],
+        where: activeStudentWhere({ classId: { $in: classIds } }),
+        group: ["classId"],
+      }) : [];
+      const countsByClass = new Map(counts.map((row) => [String(row.classId), Number(row.count)]));
+      departmentClassCounts = departmentClasses.map((cls) => ({
+        id: cls.id,
+        name: cls.name,
+        studentCount: countsByClass.get(String(cls.id)) || 0,
+      }));
+    }
     const teacherClassRows = await TeacherClass.findAll({
       where: {
         teacherId: req.session.teacher.id,
@@ -425,6 +446,7 @@ router.get("/dashboard", async (req, res) => {
         classTeacherClasses,
       },
       teacherWelcome,
+      departmentClassCounts,
       today,
       canTakeAttendance,
       isWeekend,
@@ -1732,51 +1754,94 @@ router.get("/report-cards", async (req, res) => {
 
 // ── Exam Analysis Dashboard ───────────────────────────────────────────────────
 router.get("/exam-analysis", async (req, res) => {
+  const isAcademician = req.session.teacher.role === "academician";
+  if (isAcademician && !req.session.teacher.departmentId) {
+    return res.status(403).render("permission-denied", {
+      title: "Access Restricted",
+      message: "Your account must be assigned to a department to view exam analysis.",
+      returnUrl: "/teacher/dashboard",
+      user: req.session.teacher,
+    });
+  }
   const currentYear = await getCurrentYear();
-  const teacherClassRows = await TeacherClass.findAll({
-    where: {
-      teacherId: req.session.teacher.id,
-    },
-    include: [{
+  let classes;
+  const classStreamMap = {};
+  if (isAcademician) {
+    const departmentClasses = await Class.findAll({
+      where: { departmentId: req.session.teacher.departmentId },
+      include: [
+        { model: Department, as: "department" },
+        { model: Stream, as: "streams" },
+      ],
+      order: [["name", "ASC"]],
+    });
+    classes = departmentClasses.map((cls) => cls.toJSON());
+    classes.forEach((cls) => {
+      classStreamMap[String(cls.id)] = (cls.streams || []).map((stream) => ({
+        id: String(stream.id),
+        name: stream.name,
+      }));
+    });
+  } else {
+    const teacherClassRows = await TeacherClass.findAll({
+      where: {
+        teacherId: req.session.teacher.id,
+      },
+      include: [{
         model: Class,
         as: "class",
         include: [{
           model: Department,
           as: "department"
         }],
-      },
-      {
+      }, {
         model: Stream,
         as: "stream",
-      },
-    ],
-  });
-  const classes = teacherClassRows
-    .map((tc) => ({
-      ...tc.class.toJSON(),
-      isClassTeacher: tc.isClassTeacher,
-    }))
-    .filter((c) => c.id);
-  const classStreamMap = {};
-  teacherClassRows.forEach((tc) => {
-    if (!tc.class) return;
-    const cid = String(tc.class.id);
-    if (!classStreamMap[cid]) classStreamMap[cid] = [];
-    if (tc.stream) {
-      const existing = classStreamMap[cid].find(
-        (s) => String(s.id) === String(tc.stream.id),
-      );
-      if (!existing)
-        classStreamMap[cid].push({
-          id: String(tc.stream.id),
-          name: tc.stream.name,
-        });
-    }
-  });
+      }],
+    });
+    classes = teacherClassRows
+      .filter((tc) => tc.class)
+      .map((tc) => ({
+        ...tc.class.toJSON(),
+        isClassTeacher: tc.isClassTeacher,
+      }))
+      .filter((c) => c.id);
+    teacherClassRows.forEach((tc) => {
+      if (!tc.class) return;
+      const cid = String(tc.class.id);
+      if (!classStreamMap[cid]) classStreamMap[cid] = [];
+      if (tc.stream) {
+        const existing = classStreamMap[cid].find(
+          (s) => String(s.id) === String(tc.stream.id),
+        );
+        if (!existing)
+          classStreamMap[cid].push({
+            id: String(tc.stream.id),
+            name: tc.stream.name,
+          });
+      }
+    });
+  }
   const selectedClassId = req.query.classId || "";
+  if (isAcademician && selectedClassId &&
+      !classes.some((cls) => String(cls.id) === String(selectedClassId))) {
+    return res.status(403).render("permission-denied", {
+      title: "Access Restricted",
+      message: "You may only view exam analysis for classes in your department.",
+      returnUrl: "/teacher/exam-analysis",
+      user: req.session.teacher,
+    });
+  }
   const selectedStreamId = req.query.streamId ?
     parseInt(req.query.streamId) :
     null;
+  if (isAcademician && req.query.streamId &&
+      (!selectedClassId || !selectedStreamId ||
+       !(classStreamMap[String(selectedClassId)] || []).some(
+         (stream) => String(stream.id) === String(req.query.streamId),
+       ))) {
+    return res.status(400).send("Select a valid stream for this class.");
+  }
   const term =
     req.query.term ||
     (currentYear && currentYear.terms && currentYear.terms[0] ?
@@ -1795,12 +1860,12 @@ router.get("/exam-analysis", async (req, res) => {
 
   let analysisData = [];
   if (selectedClassId) {
-    const resolvedStreamId =
-      selectedStreamId ||
+    const resolvedStreamId = isAcademician ? selectedStreamId :
+      (selectedStreamId ||
       (await getTeacherAssignedStreamId(
         req.session.teacher.id,
         selectedClassId,
-      ));
+      )));
     const cls =
       classes.find((c) => c.id == selectedClassId) ||
       (await Class.findById(selectedClassId, {

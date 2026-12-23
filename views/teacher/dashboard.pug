@@ -68,6 +68,36 @@ block body
           h3 #{teacher.classTeacherClasses.length}
           p Class Teacher
 
+  if teacher && ['academician', 'head_of_department'].includes(teacher.role)
+    section.department-class-overview(aria-labelledby='department-class-heading')
+      .department-class-overview-header
+        .department-class-overview-title
+          .department-class-overview-icon(aria-hidden='true')
+            i.fas.fa-users
+          div
+            h2#department-class-heading Students by Class
+            p Active students in your department
+        if departmentClassCounts && departmentClassCounts.length
+          - const departmentStudentTotal = departmentClassCounts.reduce((total, cls) => total + cls.studentCount, 0)
+          .department-class-overview-summary
+            span.department-class-overview-total #{departmentStudentTotal}
+            span active students across #{departmentClassCounts.length} #{departmentClassCounts.length === 1 ? 'class' : 'classes'}
+      .department-class-overview-body
+        if !teacher.departmentId
+          .alert.alert-warning Your account must be assigned to a department to view class totals.
+        else if departmentClassCounts && departmentClassCounts.length
+          ul.department-class-grid
+            each cls in departmentClassCounts
+              li.department-class-tile
+                .department-class-name
+                  i.fas.fa-door-open(aria-hidden='true')
+                  span #{cls.name}
+                .department-class-students
+                  span.department-class-count #{cls.studentCount}
+                  span #{cls.studentCount === 1 ? 'student' : 'students'}
+        else
+          .empty-state No classes found in your department.
+
   //- ── QUICK ACTIONS SECTION ────────────────────────────────────────────────
   div(style="margin-top: 20px; margin-bottom: 20px; display: flex; gap: 15px; flex-wrap: wrap;")
     a.btn.btn-primary(href='/teacher/timetable' style="display: inline-flex; align-items: center; gap: 8px; font-size: 1.1rem; padding: 10px 20px;")
